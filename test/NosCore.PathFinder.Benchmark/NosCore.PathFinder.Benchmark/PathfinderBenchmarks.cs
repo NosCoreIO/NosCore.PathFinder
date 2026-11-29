@@ -101,7 +101,7 @@ namespace NosCore.PathFinder.Benchmark
         }
     }
 
-    public sealed class BenchmarkMap : IMapGrid
+    internal sealed class BenchmarkMap : IMapGrid
     {
         private readonly byte[,] _cells;
 

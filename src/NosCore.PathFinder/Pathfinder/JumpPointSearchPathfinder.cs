@@ -96,17 +96,24 @@ namespace NosCore.PathFinder.Pathfinder
 
             int width = _mapGrid.Width;
             var cells = width * _mapGrid.Height;
-            var state = _searchState ??= new SearchState();
+            var state = AcquireSearchState();
             try
             {
                 return Search(state, cells, width, start, end, result);
             }
             finally
             {
-                if (cells > MaxRetainedCells)
-                {
-                    _searchState = null;
-                }
+                ReleaseSearchState(cells);
+            }
+        }
+
+        private static SearchState AcquireSearchState() => _searchState ??= new SearchState();
+
+        private static void ReleaseSearchState(int cells)
+        {
+            if (cells > MaxRetainedCells)
+            {
+                _searchState = null;
             }
         }
 
@@ -166,7 +173,7 @@ namespace NosCore.PathFinder.Pathfinder
                 }
 
                 var g = state.G[index] + _heuristic.GetDistance(((short)jumpX, (short)jumpY), ((short)x, (short)y));
-                if (state.IsOpened(jumpIndex) && !(g < state.G[jumpIndex]))
+                if (state.IsOpened(jumpIndex) && g >= state.G[jumpIndex])
                 {
                     continue;
                 }
