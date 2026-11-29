@@ -31,14 +31,14 @@ namespace NosCore.PathFinder.Pathfinder
 
         /// <summary>
         /// The cells to walk from <paramref name="start"/> (excluded) to <paramref name="end"/> (included), following the
-        /// brushfire around the goal. Empty when start equals end, when either is outside the map or unwalkable, when no
-        /// path links them, or when the start is beyond the brushfire's reach.
+        /// brushfire around the goal. Empty when start equals end, when either is outside the map or unwalkable, or when
+        /// the start is not within the brushfire's reach, which includes every start no path links to the goal.
         /// </summary>
         public IEnumerable<(short X, short Y)> FindPath((short X, short Y) start, (short X, short Y) end)
         {
             var list = new List<(short X, short Y)>();
 
-            if (start == end || !_mapGrid.IsReachable(start, end))
+            if (start == end || !GridMoves.IsWalkable(_mapGrid, start.X, start.Y) || !GridMoves.IsWalkable(_mapGrid, end.X, end.Y))
             {
                 return list;
             }

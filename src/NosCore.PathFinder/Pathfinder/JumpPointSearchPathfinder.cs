@@ -16,6 +16,9 @@ namespace NosCore.PathFinder.Pathfinder
     {
         private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(10);
 
+        // Buffers for grids above this many cells are dropped after the search instead of kept per thread.
+        private const int MaxRetainedCells = 512 * 512;
+
         [ThreadStatic]
         private static SearchState? _searchState;
 
@@ -92,8 +95,25 @@ namespace NosCore.PathFinder.Pathfinder
             }
 
             int width = _mapGrid.Width;
+            var cells = width * _mapGrid.Height;
             var state = _searchState ??= new SearchState();
-            state.Begin(width * _mapGrid.Height);
+            try
+            {
+                return Search(state, cells, width, start, end, result);
+            }
+            finally
+            {
+                if (cells > MaxRetainedCells)
+                {
+                    _searchState = null;
+                }
+            }
+        }
+
+        private List<(short X, short Y)> Search(SearchState state, int cells, int width, (short X, short Y) start, (short X, short Y) end,
+            List<(short X, short Y)> result)
+        {
+            state.Begin(cells);
 
             var startIndex = start.Y * width + start.X;
             var endIndex = end.Y * width + end.X;

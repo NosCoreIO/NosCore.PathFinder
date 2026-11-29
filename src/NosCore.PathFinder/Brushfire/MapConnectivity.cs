@@ -5,6 +5,7 @@
 // -----------------------------------
 
 using System;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Caching.Memory;
 using NosCore.PathFinder.Interfaces;
 
@@ -19,6 +20,7 @@ namespace NosCore.PathFinder.Brushfire
     {
         private static readonly MemoryCache Cache = new(new MemoryCacheOptions());
         private static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(10);
+        private static readonly ConditionalWeakTable<IMapGrid, object> BuildLocks = new();
 
         private readonly int[] _labels;
         private readonly int _width;
@@ -67,15 +69,36 @@ namespace NosCore.PathFinder.Brushfire
 
         public static MapConnectivity For(IMapGrid grid)
         {
-            if (Cache.TryGetValue(grid, out MapConnectivity? connectivity) && connectivity != null &&
-                connectivity._width == grid.Width && connectivity._height == grid.Height)
+            if (TryGetCached(grid, out var connectivity))
             {
                 return connectivity;
             }
 
-            connectivity = new MapConnectivity(grid);
-            Cache.Set(grid, connectivity, Lifetime);
-            return connectivity;
+            // Concurrent misses on one grid share a single flood fill; other grids build independently.
+            lock (BuildLocks.GetValue(grid, _ => new object()))
+            {
+                if (TryGetCached(grid, out connectivity))
+                {
+                    return connectivity;
+                }
+
+                connectivity = new MapConnectivity(grid);
+                Cache.Set(grid, connectivity, Lifetime);
+                return connectivity;
+            }
+        }
+
+        private static bool TryGetCached(IMapGrid grid, out MapConnectivity connectivity)
+        {
+            if (Cache.TryGetValue(grid, out MapConnectivity? cached) && cached != null &&
+                cached._width == grid.Width && cached._height == grid.Height)
+            {
+                connectivity = cached;
+                return true;
+            }
+
+            connectivity = null!;
+            return false;
         }
 
         public bool AreConnected(int startX, int startY, int endX, int endY)
