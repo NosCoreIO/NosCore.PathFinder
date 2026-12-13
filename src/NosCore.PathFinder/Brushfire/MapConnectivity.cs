@@ -5,6 +5,7 @@
 // -----------------------------------
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Caching.Memory;
 using NosCore.PathFinder.Interfaces;
@@ -88,7 +89,7 @@ namespace NosCore.PathFinder.Brushfire
             }
         }
 
-        private static bool TryGetCached(IMapGrid grid, out MapConnectivity connectivity)
+        private static bool TryGetCached(IMapGrid grid, [NotNullWhen(true)] out MapConnectivity? connectivity)
         {
             if (Cache.TryGetValue(grid, out MapConnectivity? cached) && cached != null &&
                 cached._width == grid.Width && cached._height == grid.Height)
@@ -97,7 +98,7 @@ namespace NosCore.PathFinder.Brushfire
                 return true;
             }
 
-            connectivity = null!;
+            connectivity = null;
             return false;
         }
 
