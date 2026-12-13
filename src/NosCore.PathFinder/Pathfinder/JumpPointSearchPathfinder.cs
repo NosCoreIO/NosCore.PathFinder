@@ -73,17 +73,59 @@ namespace NosCore.PathFinder.Pathfinder
             }
 
             // Keyed by grid too: the cache is shared by every pathfinder instance, one per map.
-            if (Cache.TryGetValue((_mapGrid, start, end), out IEnumerable<(short X, short Y)>? cachedList))
+            var key = (_mapGrid, end);
+            if (Cache.TryGetValue(key, out RoutesTo? routes) && routes != null && routes.TryGet(start, out var cached))
             {
-                return cachedList ?? Array.Empty<(short X, short Y)>();
+                return cached;
             }
 
             var path = BuildFullPath(GetJumpList(start, end));
-            for (var i = 0; i < path.Length; i++)
+            if (path.Length > 0)
             {
-                Cache.Set((_mapGrid, path[i], end), (IEnumerable<(short X, short Y)>)new ArraySegment<(short X, short Y)>(path, i + 1, path.Length - i - 1), CacheLifetime);
+                if (routes == null)
+                {
+                    routes = new RoutesTo();
+                    Cache.Set(key, routes, CacheLifetime);
+                }
+
+                routes.Add(path);
             }
+
             return path;
+        }
+
+        // Every cell of a path found to one goal, with the rest of that path from it, so a later
+        // search from any of those cells to the same goal is answered without searching.
+        private sealed class RoutesTo
+        {
+            private readonly Dictionary<(short X, short Y), ((short X, short Y)[] Path, int Index)> _onPath = new();
+            private readonly System.Threading.Lock _lock = new();
+
+            public bool TryGet((short X, short Y) start, out IEnumerable<(short X, short Y)> rest)
+            {
+                lock (_lock)
+                {
+                    if (_onPath.TryGetValue(start, out var found))
+                    {
+                        rest = new ArraySegment<(short X, short Y)>(found.Path, found.Index + 1, found.Path.Length - found.Index - 1);
+                        return true;
+                    }
+                }
+
+                rest = Array.Empty<(short X, short Y)>();
+                return false;
+            }
+
+            public void Add((short X, short Y)[] path)
+            {
+                lock (_lock)
+                {
+                    for (var i = 0; i < path.Length; i++)
+                    {
+                        _onPath[path[i]] = (path, i);
+                    }
+                }
+            }
         }
 
         internal List<(short X, short Y)> GetJumpList((short X, short Y) start, (short X, short Y) end)
@@ -99,7 +141,7 @@ namespace NosCore.PathFinder.Pathfinder
             var state = AcquireSearchState();
             try
             {
-                return Search(state, cells, width, start, end, result);
+                return Search(state, MapConnectivity.For(_mapGrid).Cells, cells, width, start, end, result);
             }
             finally
             {
@@ -117,7 +159,7 @@ namespace NosCore.PathFinder.Pathfinder
             }
         }
 
-        private List<(short X, short Y)> Search(SearchState state, int cells, int width, (short X, short Y) start, (short X, short Y) end,
+        private List<(short X, short Y)> Search(SearchState state, WalkableCells walkable, int cells, int width, (short X, short Y) start, (short X, short Y) end,
             List<(short X, short Y)> result)
         {
             state.Begin(cells);
@@ -146,13 +188,13 @@ namespace NosCore.PathFinder.Pathfinder
                     return result;
                 }
 
-                IdentifySuccessors(state, index % width, index / width, end);
+                IdentifySuccessors(state, walkable, index % width, index / width, end);
             }
 
             return result;
         }
 
-        private void IdentifySuccessors(SearchState state, int x, int y, (short X, short Y) end)
+        private void IdentifySuccessors(SearchState state, WalkableCells walkable, int x, int y, (short X, short Y) end)
         {
             int width = _mapGrid.Width;
             var index = y * width + x;
@@ -160,8 +202,8 @@ namespace NosCore.PathFinder.Pathfinder
             {
                 var dx = GridMoves.Dx[direction];
                 var dy = GridMoves.Dy[direction];
-                if (!GridMoves.CanStep(_mapGrid, x, y, dx, dy) ||
-                    !JumpFrom(x + dx, y + dy, dx, dy, end.X, end.Y, out var jumpX, out var jumpY))
+                if (!walkable.CanStep(x, y, dx, dy) ||
+                    !JumpFrom(walkable, x + dx, y + dy, dx, dy, end.X, end.Y, out var jumpX, out var jumpY))
                 {
                     continue;
                 }
@@ -186,19 +228,19 @@ namespace NosCore.PathFinder.Pathfinder
 
         public (short X, short Y)? Jump((short X, short Y) current, (short X, short Y) proposed, (short X, short Y) end)
         {
-            return JumpFrom(current.X, current.Y, current.X - proposed.X, current.Y - proposed.Y, end.X, end.Y, out var x, out var y)
+            return JumpFrom(MapConnectivity.For(_mapGrid).Cells, current.X, current.Y, current.X - proposed.X, current.Y - proposed.Y, end.X, end.Y, out var x, out var y)
                 ? ((short)x, (short)y)
                 : null;
         }
 
         // Walks from (x, y) in direction (dx, dy) until the goal, a jump point, or a dead end.
-        private bool JumpFrom(int x, int y, int dx, int dy, int endX, int endY, out int jumpX, out int jumpY)
+        private static bool JumpFrom(WalkableCells walkable, int x, int y, int dx, int dy, int endX, int endY, out int jumpX, out int jumpY)
         {
             while (true)
             {
                 jumpX = x;
                 jumpY = y;
-                if (!Walkable(x, y))
+                if (!walkable.IsWalkable(x, y))
                 {
                     return false;
                 }
@@ -208,54 +250,56 @@ namespace NosCore.PathFinder.Pathfinder
                     return true;
                 }
 
+                if (dx == 0 && dy == 0)
+                {
+                    return false;
+                }
+
+                if (Math.Abs(dx) + Math.Abs(dy) == 1)
+                {
+                    return walkable.JumpStraight(x, y, dx, dy, endX, endY, out jumpX, out jumpY);
+                }
+
                 if (dx != 0 && dy != 0)
                 {
-                    if ((Walkable(x - dx, y + dy) && !Walkable(x - dx, y)) ||
-                        (Walkable(x + dx, y - dy) && !Walkable(x, y - dy)))
+                    if ((walkable.IsWalkable(x - dx, y + dy) && !walkable.IsWalkable(x - dx, y)) ||
+                        (walkable.IsWalkable(x + dx, y - dy) && !walkable.IsWalkable(x, y - dy)))
                     {
                         return true;
                     }
 
-                    if (JumpFrom(x + dx, y, dx, 0, endX, endY, out _, out _) ||
-                        JumpFrom(x, y + dy, 0, dy, endX, endY, out _, out _))
+                    if (JumpFrom(walkable, x + dx, y, dx, 0, endX, endY, out _, out _) ||
+                        JumpFrom(walkable, x, y + dy, 0, dy, endX, endY, out _, out _))
                     {
                         jumpX = x;
                         jumpY = y;
                         return true;
                     }
 
-                    if (!Walkable(x + dx, y) && !Walkable(x, y + dy))
+                    if (!walkable.IsWalkable(x + dx, y) && !walkable.IsWalkable(x, y + dy))
                     {
                         return false;
                     }
                 }
+                // A longer straight stride only comes from the public Jump; it keeps the cell-by-cell walk.
                 else if (dx != 0)
                 {
-                    if ((Walkable(x + dx, y + 1) && !Walkable(x, y + 1)) ||
-                        (Walkable(x + dx, y - 1) && !Walkable(x, y - 1)))
+                    if ((walkable.IsWalkable(x + dx, y + 1) && !walkable.IsWalkable(x, y + 1)) ||
+                        (walkable.IsWalkable(x + dx, y - 1) && !walkable.IsWalkable(x, y - 1)))
                     {
                         return true;
                     }
                 }
-                else if (dy != 0)
+                else if ((walkable.IsWalkable(x + 1, y + dy) && !walkable.IsWalkable(x + 1, y)) ||
+                    (walkable.IsWalkable(x - 1, y + dy) && !walkable.IsWalkable(x - 1, y)))
                 {
-                    if ((Walkable(x + 1, y + dy) && !Walkable(x + 1, y)) ||
-                        (Walkable(x - 1, y + dy) && !Walkable(x - 1, y)))
-                    {
-                        return true;
-                    }
-                }
-                else
-                {
-                    return false;
+                    return true;
                 }
 
                 x += dx;
                 y += dy;
             }
         }
-
-        private bool Walkable(int x, int y) => GridMoves.IsWalkable(_mapGrid, x, y);
 
         // Per-thread search buffers reused across searches; a generation stamp replaces clearing them.
         private sealed class SearchState
