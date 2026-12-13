@@ -73,17 +73,59 @@ namespace NosCore.PathFinder.Pathfinder
             }
 
             // Keyed by grid too: the cache is shared by every pathfinder instance, one per map.
-            if (Cache.TryGetValue((_mapGrid, start, end), out IEnumerable<(short X, short Y)>? cachedList))
+            var key = (_mapGrid, end);
+            if (Cache.TryGetValue(key, out RoutesTo? routes) && routes != null && routes.TryGet(start, out var cached))
             {
-                return cachedList ?? Array.Empty<(short X, short Y)>();
+                return cached;
             }
 
             var path = BuildFullPath(GetJumpList(start, end));
-            for (var i = 0; i < path.Length; i++)
+            if (path.Length > 0)
             {
-                Cache.Set((_mapGrid, path[i], end), (IEnumerable<(short X, short Y)>)new ArraySegment<(short X, short Y)>(path, i + 1, path.Length - i - 1), CacheLifetime);
+                if (routes == null)
+                {
+                    routes = new RoutesTo();
+                    Cache.Set(key, routes, CacheLifetime);
+                }
+
+                routes.Add(path);
             }
+
             return path;
+        }
+
+        // Every cell of a path found to one goal, with the rest of that path from it, so a later
+        // search from any of those cells to the same goal is answered without searching.
+        private sealed class RoutesTo
+        {
+            private readonly Dictionary<(short X, short Y), ((short X, short Y)[] Path, int Index)> _onPath = new();
+            private readonly System.Threading.Lock _lock = new();
+
+            public bool TryGet((short X, short Y) start, out IEnumerable<(short X, short Y)> rest)
+            {
+                lock (_lock)
+                {
+                    if (_onPath.TryGetValue(start, out var found))
+                    {
+                        rest = new ArraySegment<(short X, short Y)>(found.Path, found.Index + 1, found.Path.Length - found.Index - 1);
+                        return true;
+                    }
+                }
+
+                rest = Array.Empty<(short X, short Y)>();
+                return false;
+            }
+
+            public void Add((short X, short Y)[] path)
+            {
+                lock (_lock)
+                {
+                    for (var i = 0; i < path.Length; i++)
+                    {
+                        _onPath[path[i]] = (path, i);
+                    }
+                }
+            }
         }
 
         internal List<(short X, short Y)> GetJumpList((short X, short Y) start, (short X, short Y) end)

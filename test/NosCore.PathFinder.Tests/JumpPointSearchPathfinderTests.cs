@@ -69,6 +69,22 @@ namespace NosCore.PathFinder.Tests
         }
 
         [TestMethod]
+        public void PathsFromTwoStartsToOneGoalAreBothReused()
+        {
+            var pathfinder = new JumpPointSearchPathfinder(Walled(new[]
+            {
+                new byte[] { 0, 0, 0, 0, 0, 0 },
+                new byte[] { 0, 1, 1, 1, 1, 0 },
+                new byte[] { 0, 0, 0, 0, 0, 0 },
+            }), new OctileDistanceHeuristic());
+            var top = pathfinder.FindPath((1, 1), (6, 3)).ToList();
+            var bottom = pathfinder.FindPath((1, 3), (6, 3)).ToList();
+
+            CollectionAssert.AreEqual(top.Skip(1).ToList(), pathfinder.FindPath(top[0], (6, 3)).ToList());
+            CollectionAssert.AreEqual(bottom.Skip(1).ToList(), pathfinder.FindPath(bottom[0], (6, 3)).ToList());
+        }
+
+        [TestMethod]
         public void TwoMapsDoNotShareCachedPaths()
         {
             var open = new JumpPointSearchPathfinder(Walled(new[]
