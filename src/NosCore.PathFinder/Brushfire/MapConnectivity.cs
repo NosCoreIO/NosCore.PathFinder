@@ -195,9 +195,9 @@ namespace NosCore.PathFinder.Brushfire
             var run = dx > 0 ? _right[index] : dx < 0 ? _left[index] : dy > 0 ? _down[index] : _up[index];
             var stopX = x + dx * run;
             var stopY = y + dy * run;
-            if (dx != 0
+            if (IsWalkable(endX, endY) && (dx != 0
                     ? endY == y && (endX - x) * dx >= 0 && (stopX - endX) * dx >= 0
-                    : endX == x && (endY - y) * dy >= 0 && (stopY - endY) * dy >= 0)
+                    : endX == x && (endY - y) * dy >= 0 && (stopY - endY) * dy >= 0))
             {
                 jumpX = endX;
                 jumpY = endY;

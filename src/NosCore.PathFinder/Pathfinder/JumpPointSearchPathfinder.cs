@@ -250,28 +250,50 @@ namespace NosCore.PathFinder.Pathfinder
                     return true;
                 }
 
-                if (dx == 0 || dy == 0)
-                {
-                    return (dx != 0 || dy != 0) && walkable.JumpStraight(x, y, dx, dy, endX, endY, out jumpX, out jumpY);
-                }
-
-                if ((walkable.IsWalkable(x - dx, y + dy) && !walkable.IsWalkable(x - dx, y)) ||
-                    (walkable.IsWalkable(x + dx, y - dy) && !walkable.IsWalkable(x, y - dy)))
-                {
-                    return true;
-                }
-
-                if (JumpFrom(walkable, x + dx, y, dx, 0, endX, endY, out _, out _) ||
-                    JumpFrom(walkable, x, y + dy, 0, dy, endX, endY, out _, out _))
-                {
-                    jumpX = x;
-                    jumpY = y;
-                    return true;
-                }
-
-                if (!walkable.IsWalkable(x + dx, y) && !walkable.IsWalkable(x, y + dy))
+                if (dx == 0 && dy == 0)
                 {
                     return false;
+                }
+
+                if (Math.Abs(dx) + Math.Abs(dy) == 1)
+                {
+                    return walkable.JumpStraight(x, y, dx, dy, endX, endY, out jumpX, out jumpY);
+                }
+
+                if (dx != 0 && dy != 0)
+                {
+                    if ((walkable.IsWalkable(x - dx, y + dy) && !walkable.IsWalkable(x - dx, y)) ||
+                        (walkable.IsWalkable(x + dx, y - dy) && !walkable.IsWalkable(x, y - dy)))
+                    {
+                        return true;
+                    }
+
+                    if (JumpFrom(walkable, x + dx, y, dx, 0, endX, endY, out _, out _) ||
+                        JumpFrom(walkable, x, y + dy, 0, dy, endX, endY, out _, out _))
+                    {
+                        jumpX = x;
+                        jumpY = y;
+                        return true;
+                    }
+
+                    if (!walkable.IsWalkable(x + dx, y) && !walkable.IsWalkable(x, y + dy))
+                    {
+                        return false;
+                    }
+                }
+                // A longer straight stride only comes from the public Jump; it keeps the cell-by-cell walk.
+                else if (dx != 0)
+                {
+                    if ((walkable.IsWalkable(x + dx, y + 1) && !walkable.IsWalkable(x, y + 1)) ||
+                        (walkable.IsWalkable(x + dx, y - 1) && !walkable.IsWalkable(x, y - 1)))
+                    {
+                        return true;
+                    }
+                }
+                else if ((walkable.IsWalkable(x + 1, y + dy) && !walkable.IsWalkable(x + 1, y)) ||
+                    (walkable.IsWalkable(x - 1, y + dy) && !walkable.IsWalkable(x - 1, y)))
+                {
+                    return true;
                 }
 
                 x += dx;
