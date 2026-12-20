@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NosCore.PathFinder.Heuristic;
+using NosCore.PathFinder.Interfaces;
 using NosCore.PathFinder.Pathfinder;
 
 namespace NosCore.PathFinder.Tests
@@ -66,6 +67,60 @@ namespace NosCore.PathFinder.Tests
             var cached = pathfinder.FindPath(fresh[0], (6, 1)).ToList();
 
             CollectionAssert.AreEqual(fresh.Skip(1).ToList(), cached);
+        }
+
+        [TestMethod]
+        public void PathsFromTwoStartsToOneGoalAreBothReused()
+        {
+            var heuristic = new CountingHeuristic();
+            var pathfinder = new JumpPointSearchPathfinder(Walled(new[]
+            {
+                new byte[] { 0, 0, 0, 0, 0, 0 },
+                new byte[] { 0, 1, 1, 1, 1, 0 },
+                new byte[] { 0, 0, 0, 0, 0, 0 },
+            }), heuristic);
+            var top = pathfinder.FindPath((1, 1), (6, 3)).ToList();
+            var bottom = pathfinder.FindPath((1, 3), (6, 3)).ToList();
+            var searched = heuristic.Calls;
+
+            CollectionAssert.AreEqual(top.Skip(1).ToList(), pathfinder.FindPath(top[0], (6, 3)).ToList());
+            CollectionAssert.AreEqual(bottom.Skip(1).ToList(), pathfinder.FindPath(bottom[0], (6, 3)).ToList());
+            Assert.AreEqual(searched, heuristic.Calls, "both answers must come from the cache, not a new search");
+        }
+
+        [TestMethod]
+        public void AJumpWithALongerStrideStillWalksCellByCell()
+        {
+            var pathfinder = new JumpPointSearchPathfinder(Walled(new[]
+            {
+                new byte[] { 0, 0, 0, 0, 0, 0 },
+            }), new OctileDistanceHeuristic());
+
+            Assert.IsNull(pathfinder.Jump((3, 1), (1, 1), (6, 1)));
+        }
+
+        [TestMethod]
+        public void AJumpTowardABlockedGoalFindsNothing()
+        {
+            var pathfinder = new JumpPointSearchPathfinder(Walled(new[]
+            {
+                new byte[] { 0, 0, 1, 0 },
+            }), new OctileDistanceHeuristic());
+
+            Assert.IsNull(pathfinder.Jump((2, 1), (1, 1), (3, 1)));
+        }
+
+        private sealed class CountingHeuristic : IHeuristic
+        {
+            private readonly OctileDistanceHeuristic _inner = new();
+
+            public int Calls { get; private set; }
+
+            public double GetDistance((short X, short Y) fromValuedCell, (short X, short Y) toValuedCell)
+            {
+                Calls++;
+                return _inner.GetDistance(fromValuedCell, toValuedCell);
+            }
         }
 
         [TestMethod]
