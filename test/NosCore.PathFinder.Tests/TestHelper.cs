@@ -10,14 +10,14 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using ApprovalTests;
-using ApprovalTests.Writers;
+using System.Threading.Tasks;
+using VerifyMSTest;
 
 namespace NosCore.PathFinder.Tests
 {
     public static class TestHelper
     {
-        public static void VerifyFile(string linearPathfinderPng, MapCanvas image, List<Rgba> listPixel, string desc)
+        public static Task VerifyFile(string linearPathfinderPng, MapCanvas image, List<Rgba> listPixel, string desc)
         {
             var filepath = Path.GetFullPath($"../../../../../documentation/{linearPathfinderPng}");
             image.SaveAsPng(filepath);
@@ -33,7 +33,7 @@ namespace NosCore.PathFinder.Tests
                     .ComputeHash(Encoding.UTF8.GetBytes(pixels)).Select(s => s.ToString("x2")));
             builder.AppendLine($"- Checksum: {checksum}");
             builder.AppendLine($"![brushfire](./{linearPathfinderPng})");
-            Approvals.Verify(WriterFactory.CreateTextWriter(builder.ToString(), "md"));
+            return Verifier.Verify(builder.ToString(), "md");
         }
 
         public static int Scale = 50;

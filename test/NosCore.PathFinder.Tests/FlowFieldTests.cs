@@ -7,19 +7,21 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NosCore.PathFinder.Brushfire;
 using NosCore.PathFinder.Heuristic;
+using VerifyMSTest;
 
 namespace NosCore.PathFinder.Tests
 {
     [TestClass]
-    public class FlowFieldTests
+    public class FlowFieldTests : VerifyBase
     {
         private readonly TestMap _map = TestHelper.SimpleMap;
 
         [TestMethod]
-        public void Test_FlowField()
+        public Task Test_FlowField()
         {
             (short X, short Y) characterPosition = (6, 10);
             var brushFire = _map.LoadBrushFire(characterPosition, new OctileDistanceHeuristic());
@@ -59,11 +61,11 @@ namespace NosCore.PathFinder.Tests
                 }
             }
 
-            TestHelper.VerifyFile("flow-field.png", image, listPixel, "Flow Field (Vector Field Pathfinding)");
+            return TestHelper.VerifyFile("flow-field.png", image, listPixel, "Flow Field (Vector Field Pathfinding)");
         }
 
         [TestMethod]
-        public void Test_FlowField_MonsterPath()
+        public Task Test_FlowField_MonsterPath()
         {
             (short X, short Y) characterPosition = (6, 10);
             (short X, short Y) monsterPosition = (15, 16);
@@ -121,7 +123,7 @@ namespace NosCore.PathFinder.Tests
                 }
             }
 
-            TestHelper.VerifyFile("flow-field-path.png", image, listPixel, "Flow Field Path (Monster following vectors to Player)");
+            return TestHelper.VerifyFile("flow-field-path.png", image, listPixel, "Flow Field Path (Monster following vectors to Player)");
         }
 
         private static List<(short X, short Y)> TraceFlowFieldPath(FlowField flowField, (short X, short Y) start, (short X, short Y) target, int maxSteps = 100)
