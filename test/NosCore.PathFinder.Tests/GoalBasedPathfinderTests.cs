@@ -7,16 +7,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NosCore.PathFinder.Brushfire;
 using NosCore.PathFinder.Heuristic;
 using NosCore.PathFinder.Interfaces;
 using NosCore.PathFinder.Pathfinder;
+using VerifyMSTest;
 
 namespace NosCore.PathFinder.Tests
 {
     [TestClass]
-    public class GoalBasedPathfinderTests
+    public class GoalBasedPathfinderTests : VerifyBase
     {
         private readonly TestMap _map = TestHelper.SimpleMap;
 
@@ -32,7 +34,7 @@ namespace NosCore.PathFinder.Tests
         }
 
         [TestMethod]
-        public void Test_GoalBasedPathfinder()
+        public Task Test_GoalBasedPathfinder()
         {
             var image = new MapCanvas(_map.Width * TestHelper.Scale, _map.Height * TestHelper.Scale);
             (short X, short Y) target = (15, 16);
@@ -80,7 +82,7 @@ namespace NosCore.PathFinder.Tests
                 }
             }
 
-            TestHelper.VerifyFile("goal-based-pathfinder.png", image, listPixel, "Goal Based Pathfinder");
+            return TestHelper.VerifyFile("goal-based-pathfinder.png", image, listPixel, "Goal Based Pathfinder");
         }
 
 

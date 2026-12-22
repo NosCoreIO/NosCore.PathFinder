@@ -5,20 +5,22 @@
 // -----------------------------------
 
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NosCore.PathFinder.Brushfire;
 using NosCore.PathFinder.Heuristic;
+using VerifyMSTest;
 
 namespace NosCore.PathFinder.Tests
 {
     [TestClass]
-    public class BrushFireTests
+    public class BrushFireTests : VerifyBase
     {
         private readonly TestMap _map = TestHelper.SimpleMap;
 
 
         [TestMethod]
-        public void Test_BrushFire()
+        public Task Test_BrushFire()
         {
             (short X, short Y) characterPosition = (6, 10);
             var brushFire = _map.LoadBrushFire(characterPosition, new OctileDistanceHeuristic());
@@ -53,7 +55,7 @@ namespace NosCore.PathFinder.Tests
                 }
             }
 
-            TestHelper.VerifyFile("brushfire.png", image, listPixel, "Brushfire");
+            return TestHelper.VerifyFile("brushfire.png", image, listPixel, "Brushfire");
         }
     }
 }

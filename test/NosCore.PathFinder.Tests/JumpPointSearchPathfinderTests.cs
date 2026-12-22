@@ -7,15 +7,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NosCore.PathFinder.Heuristic;
 using NosCore.PathFinder.Interfaces;
 using NosCore.PathFinder.Pathfinder;
+using VerifyMSTest;
 
 namespace NosCore.PathFinder.Tests
 {
     [TestClass]
-    public class JumpPointSearchPathfinderTests
+    public class JumpPointSearchPathfinderTests : VerifyBase
     {
         private readonly TestMap _map = TestHelper.SimpleMap;
 
@@ -29,7 +31,7 @@ namespace NosCore.PathFinder.Tests
         }
 
         [TestMethod]
-        public void Test_JumpPointSearchPathfinder()
+        public Task Test_JumpPointSearchPathfinder()
         {
             var image = new MapCanvas(_map.Width * TestHelper.Scale, _map.Height * TestHelper.Scale);
             (short X, short Y) target = (15, 16);
@@ -52,7 +54,7 @@ namespace NosCore.PathFinder.Tests
                 }
             }
 
-            TestHelper.VerifyFile("jump-point-search-pathfinder.png", image, listPixel, "Jump Point Search Pathfinder (break at walls)");
+            return TestHelper.VerifyFile("jump-point-search-pathfinder.png", image, listPixel, "Jump Point Search Pathfinder (break at walls)");
         }
 
         [TestMethod]
