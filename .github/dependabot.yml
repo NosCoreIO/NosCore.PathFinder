@@ -14,10 +14,6 @@ updates:
     update-types: [version-update:semver-major]
   - dependency-name: SixLabors.Fonts
     update-types: [version-update:semver-major]
-    # Verify 33 fails the build unless the project declares a sponsorship or an
-    # exemption, which has not been decided.
-  - dependency-name: Verify.MSTest
-    versions: [">= 33"]
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
