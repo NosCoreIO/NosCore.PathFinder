@@ -227,6 +227,9 @@ public class SimpleMap : IMapGrid
 
 public class DatabaseMap : IMapGrid
 {
+    // The other bits of a cell mark what blocks sight, shots or player fights, not walking.
+    private const byte ObstacleFlag = 1;
+
     private readonly byte[] _data;
     private readonly short _width;
     private readonly short _height;
@@ -247,8 +250,7 @@ public class DatabaseMap : IMapGrid
     public bool IsWalkable(short x, short y)
     {
         if (x < 0 || x >= Width || y < 0 || y >= Height) return false;
-        var value = this[x, y];
-        return value == 0 || value == 2 || (value >= 16 && value <= 19);
+        return (this[x, y] & ObstacleFlag) == 0;
     }
 
     public byte[] GetWalkabilityGrid()
